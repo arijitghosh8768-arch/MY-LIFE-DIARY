@@ -1,0 +1,316 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// 1. Users
+model User {
+  id           String   @id @default(cuid())
+  email        String   @unique
+  name         String
+  passwordHash String   @map("password_hash")
+  avatarUrl    String?  @map("avatar_url")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  diaryEntries          DiaryEntry[]
+  personalReflections   PersonalReflection[]
+  financialTransactions FinancialTransaction[]
+  tradingRecords        TradingRecord[]
+  learningLogs          LearningLog[]
+  projects              Project[]
+  goals                 Goal[]
+  habits                Habit[]
+  habitCompletions      HabitCompletion[]
+  memories              Memory[]
+  achievements          Achievement[]
+  attachments           Attachment[]
+  settings              ApplicationSetting?
+
+  @@map("users")
+}
+
+// 2. Application Settings
+model ApplicationSetting {
+  id                    String   @id @default(cuid())
+  userId                String   @unique @map("user_id")
+  theme                 String   @default("system") // light | dark | system
+  defaultLanguage       String   @default("en") @map("default_language")
+  currencyPreference    String   @default("INR") @map("currency_preference")
+  allowMultipleEntries  Boolean  @default(false) @map("allow_multiple_entries")
+  privacyLockEnabled    Boolean  @default(false) @map("privacy_lock_enabled")
+  dailyReminderTime     String?  @map("daily_reminder_time")
+  createdAt             DateTime @default(now()) @map("created_at")
+  updatedAt             DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("application_settings")
+}
+
+// 3. Diary Entries
+model DiaryEntry {
+  id                  String   @id @default(cuid())
+  userId              String   @map("user_id")
+  entryNumber         Int      @map("entry_number")
+  entryDate           DateTime @map("entry_date") @db.Date
+  dayOfWeek           String   @map("day_of_week")
+  mood                String
+  dailyRating         Int      @map("daily_rating") // 1-10
+  shortSummary        String   @map("short_summary")
+  whatHappened        String?  @map("what_happened") @db.Text
+  importantActivities String?  @map("important_activities") @db.Text
+  memorableEvents     String?  @map("memorable_events") @db.Text
+  personalThoughts    String?  @map("personal_thoughts") @db.Text
+  challengesFaced     String?  @map("challenges_faced") @db.Text
+  decisionsMade       String?  @map("decisions_made") @db.Text
+  biggestLesson       String?  @map("biggest_lesson") @db.Text
+  tomorrowPriorities  String?  @map("tomorrow_priorities") @db.Text
+  gratitude           String?  @db.Text
+  isPrivate           Boolean  @default(true) @map("is_private")
+  isDraft             Boolean  @default(false) @map("is_draft")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attachments Attachment[]
+
+  @@index([userId, entryDate])
+  @@index([userId, mood])
+  @@map("diary_entries")
+}
+
+// 4. Personal Reflections
+model PersonalReflection {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  reflectionDate  DateTime @map("reflection_date") @db.Date
+  mood            String
+  emotionIntensity Int?    @map("emotion_intensity") // 1-10
+  category        String   // reflection | stress | happiness | decision | gratitude
+  title           String
+  content         String   @db.Text
+  isPrivate       Boolean  @default(true) @map("is_private")
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, reflectionDate])
+  @@index([userId, mood])
+  @@map("personal_reflections")
+}
+
+// 5. Financial Transactions (Strictly separate from Trading P&L)
+model FinancialTransaction {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  transactionDate DateTime @map("transaction_date") @db.Date
+  type            String   // income | expense | savings | investment | deposit | withdrawal
+  amountInr       Decimal  @map("amount_inr") @db.Decimal(14, 2)
+  category        String
+  description     String
+  paymentMethod   String?  @map("payment_method")
+  notes           String?  @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, transactionDate])
+  @@index([userId, type])
+  @@index([userId, category])
+  @@map("financial_transactions")
+}
+
+// 6. Trading Records
+model TradingRecord {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  tradeDate       DateTime @map("trade_date") @db.Date
+  broker          String
+  symbol          String
+  instrument      String   // index | stock | commodity | options | futures
+  segment         String   // equity | fno | commodity | currency
+  side            String   // BUY | SELL
+  entryPrice      Decimal  @map("entry_price") @db.Decimal(14, 4)
+  exitPrice       Decimal  @map("exit_price") @db.Decimal(14, 4)
+  quantity        Int
+  grossPnl        Decimal  @map("gross_pnl") @db.Decimal(14, 2)
+  brokerage       Decimal  @default(0) @db.Decimal(12, 2)
+  taxesAndCharges Decimal  @default(0) @map("taxes_and_charges") @db.Decimal(12, 2)
+  netPnl          Decimal  @map("net_pnl") @db.Decimal(14, 2)
+  strategy        String?
+  entryReason     String?  @map("entry_reason") @db.Text
+  exitReason      String?  @map("exit_reason") @db.Text
+  mistakes        String?  @db.Text
+  lessonsLearned  String?  @map("lessons_learned") @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, tradeDate])
+  @@index([userId, broker])
+  @@index([userId, segment])
+  @@map("trading_records")
+}
+
+// 7. Learning Logs
+model LearningLog {
+  id              String   @id @default(cuid())
+  userId          String   @map("user_id")
+  logDate         DateTime @map("log_date") @db.Date
+  subject         String
+  topic           String
+  skillsLearned   String?  @map("skills_learned")
+  durationMinutes Int      @map("duration_minutes")
+  entryType       String   @default("study") // study | course | certification | internship | milestone
+  notes           String?  @db.Text
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, logDate])
+  @@index([userId, subject])
+  @@map("learning_logs")
+}
+
+// 8. Projects
+model Project {
+  id          String    @id @default(cuid())
+  userId      String    @map("user_id")
+  title       String
+  description String?   @db.Text
+  category    String    @default("career") // education | career | personal
+  status      String    @default("NOT_STARTED") // NOT_STARTED | IN_PROGRESS | COMPLETED | ON_HOLD
+  progress    Int       @default(0) // 0-100
+  startDate   DateTime? @map("start_date") @db.Date
+  targetDate  DateTime? @map("target_date") @db.Date
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@map("projects")
+}
+
+// 9. Goals
+model Goal {
+  id          String    @id @default(cuid())
+  userId      String    @map("user_id")
+  title       String
+  description String?   @db.Text
+  category    String    // personal | financial | education | career | health | trading | other
+  startDate   DateTime  @map("start_date") @db.Date
+  targetDate  DateTime  @map("target_date") @db.Date
+  priority    String    @default("MEDIUM") // LOW | MEDIUM | HIGH
+  progress    Int       @default(0) // 0-100
+  status      String    @default("IN_PROGRESS") // NOT_STARTED | IN_PROGRESS | COMPLETED | ON_HOLD
+  createdAt   DateTime  @default(now()) @map("created_at")
+  updatedAt   DateTime  @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, status])
+  @@index([userId, targetDate])
+  @@map("goals")
+}
+
+// 10. Habits
+model Habit {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  title         String
+  description   String?
+  frequency     String   @default("DAILY") // DAILY | WEEKLY
+  currentStreak Int      @default(0) @map("current_streak")
+  longestStreak Int      @default(0) @map("longest_streak")
+  isActive      Boolean  @default(true) @map("is_active")
+  createdAt     DateTime @default(now()) @map("created_at")
+  updatedAt     DateTime @updatedAt @map("updated_at")
+
+  user        User              @relation(fields: [userId], references: [id], onDelete: Cascade)
+  completions HabitCompletion[]
+
+  @@index([userId, isActive])
+  @@map("habits")
+}
+
+// 11. Habit Completions
+model HabitCompletion {
+  id            String   @id @default(cuid())
+  userId        String   @map("user_id")
+  habitId       String   @map("habit_id")
+  completedDate DateTime @map("completed_date") @db.Date
+  createdAt     DateTime @default(now()) @map("created_at")
+
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  habit Habit @relation(fields: [habitId], references: [id], onDelete: Cascade)
+
+  @@unique([habitId, completedDate])
+  @@index([userId, completedDate])
+  @@map("habit_completions")
+}
+
+// 12. Memories
+model Memory {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  title       String
+  description String?  @db.Text
+  eventDate   DateTime @map("event_date") @db.Date
+  location    String?
+  isMilestone Boolean  @default(false) @map("is_milestone")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  attachments Attachment[]
+
+  @@index([userId, eventDate])
+  @@map("memories")
+}
+
+// 13. Achievements
+model Achievement {
+  id          String   @id @default(cuid())
+  userId      String   @map("user_id")
+  title       String
+  description String?  @db.Text
+  category    String   // personal | career | education | financial | trading | health
+  achievedAt  DateTime @map("achieved_at") @db.Date
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, achievedAt])
+  @@map("achievements")
+}
+
+// 14. Attachments
+model Attachment {
+  id           String   @id @default(cuid())
+  userId       String   @map("user_id")
+  diaryEntryId String?  @map("diary_entry_id")
+  memoryId     String?  @map("memory_id")
+  fileName     String   @map("file_name")
+  fileUrl      String   @map("file_url")
+  mimeType     String   @map("mime_type")
+  sizeBytes    Int      @map("size_bytes")
+  createdAt    DateTime @default(now()) @map("created_at")
+
+  user       User        @relation(fields: [userId], references: [id], onDelete: Cascade)
+  diaryEntry DiaryEntry? @relation(fields: [diaryEntryId], references: [id], onDelete: Cascade)
+  memory     Memory?     @relation(fields: [memoryId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("attachments")
+}
