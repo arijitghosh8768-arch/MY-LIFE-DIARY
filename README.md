@@ -396,7 +396,7 @@ Install the following:
 ### 1. Clone the repository
 
 ```bash
-git clone <YOUR_GITHUB_REPOSITORY_URL>
+git clone <MY_GITHUB_REPOSITORY_URL>
 cd my-life-diary
 ```
 
